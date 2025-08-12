@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Diagnóstico de PC</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .sintomas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .sintoma-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s ease;
+        }
+        .sintoma-item:hover {
+            border-color: #007bff;
+            background: #e3f2fd;
+        }
+        .sintoma-item input[type="checkbox"] {
+            margin-right: 10px;
+            transform: scale(1.2);
+        }
+        .sintoma-item label {
+            cursor: pointer;
+            font-weight: 500;
+            color: #495057;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            margin: 20px 0;
+            transition: background 0.3s ease;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+        .resultado {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 8px;
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .loading {
+            text-align: center;
+            color: #6c757d;
+        }
+        .status {
+            text-align: center;
+            margin: 20px 0;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 Sistema Experto de Diagnóstico de PC</h1>
+        
+        <div id="status" class="status disconnected">
+            Estado del servidor: Desconectado
+        </div>
+        
+        <p>Selecciona los síntomas que presenta tu equipo:</p>
+        
+        <form id="form">
+            <div class="sintomas-grid">
+                <div class="sintoma-item">
+                    <input type="checkbox" id="no_enciende" value="no_enciende">
+                    <label for="no_enciende">🚫 No enciende</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="pantalla_azul" value="pantalla_azul">
+                    <label for="pantalla_azul">💙 Pantalla azul</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="lentitud" value="lentitud">
+                    <label for="lentitud">🐌 Lentitud</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="reinicios_frecuentes" value="reinicios_frecuentes">
+                    <label for="reinicios_frecuentes">🔄 Reinicios frecuentes</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="ruidos_extranos" value="ruidos_extranos">
+                    <label for="ruidos_extranos">🔊 Ruidos extranos</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="sobrecalentamiento" value="sobrecalentamiento">
+                    <label for="sobrecalentamiento">🔥 Sobrecalentamiento</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="no_hay_internet" value="no_hay_internet">
+                    <label for="no_hay_internet">🌐 No hay internet</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="ventilador_no_gira" value="ventilador_no_gira">
+                    <label for="ventilador_no_gira">💨 Ventilador no gira</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="error_disco" value="error_disco">
+                    <label for="error_disco">💾 Error de disco</label>
+                </div>
+                <div class="sintoma-item">
+                    <input type="checkbox" id="programas_se_cierran" value="programas_se_cierran">
+                    <label for="programas_se_cierran">❌ Programas se cierran</label>
+                </div>
+            </div>
+            
+            <button type="submit" id="submitBtn">🔍 Diagnosticar Problema</button>
+        </form>
+
+        <div id="resultado" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8080/diagnostico';
+        const API_RULES_GET = 'http://localhost:8080/diagnostico_rules';
+        let serverConnected = false;
+
+        // Verificar conexión del servidor
+        async function checkServerConnection() {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ sintomas: [] })
+                });
+                
+                if (response.ok) {
+                    serverConnected = true;
+                    updateStatus('Conectado', true);
+                } else {
+                    serverConnected = false;
+                    updateStatus('Error en el servidor', false);
+                }
+            } catch (error) {
+                serverConnected = false;
+                updateStatus('Servidor no disponible', false);
+            }
+        }
+
+        function updateStatus(message, connected) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = `Estado del servidor: ${message}`;
+            statusDiv.className = `status ${connected ? 'connected' : 'disconnected'}`;
+        }
+
+        // Verificar conexión al cargar la página
+        checkServerConnection();
+
+        document.getElementById('form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!serverConnected) {
+                showResult('❌ Error: El servidor no está disponible. Asegúrate de que el servidor Prolog esté ejecutándose.', 'error');
+                return;
+            }
+
+            const sintomas = Array.from(document.querySelectorAll('input[type=checkbox]:checked'))
+                                  .map(cb => cb.value);
+
+            // Debug: mostrar qué síntomas se detectaron
+            console.log('Síntomas seleccionados:', sintomas);
+            console.log('Checkboxes encontrados:', document.querySelectorAll('input[type=checkbox]:checked'));
+
+            if (sintomas.length === 0) {
+                showResult('⚠️ Por favor, selecciona al menos un síntoma para el diagnóstico.', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.textContent = '🔍 Analizando...';
+
+            try {
+                // Opción GET basada en reglas: /diagnostico_rules?sintomas=a,b,c
+                const query = encodeURIComponent(sintomas.join(','));
+                const response = await fetch(`${API_RULES_GET}?sintomas=${query}`);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    console.log('Respuesta del servidor (GET reglas):', data);
+                    if (data.resultado) {
+                        showResult(`✅ Diagnóstico: ${data.resultado}`, 'success');
+                    } else {
+                        showResult(`⚠️ ${data.resultado || 'No se encontró problema'}`, 'error');
+                    }
+                } else {
+                    showResult('❌ Error en el servidor', 'error');
+                }
+            } catch (error) {
+                showResult('❌ Error de conexión: ' + error.message, 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '🔍 Diagnosticar Problema';
+            }
+        });
+
+        function showResult(message, type) {
+            const resultadoDiv = document.getElementById('resultado');
+            resultadoDiv.textContent = message;
+            resultadoDiv.className = `resultado ${type}`;
+            resultadoDiv.style.display = 'block';
+        }
+
+        // Verificar conexión cada 10 segundos
+        setInterval(checkServerConnection, 10000);
+    </script>
+</body>
+</html>
